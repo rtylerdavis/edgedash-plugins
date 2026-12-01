@@ -1,7 +1,7 @@
 {
   "app": "edgedash",
   "type": "widget",
-  "id": "home-assistant",
+  "id": "home-assistant-edge",
   "version": "0.3.1",
   "min_app_version": "1.7.3",
   "name": {
@@ -38,30 +38,30 @@
     {
       "key": "target",
       "type": "select",
-      "label_key": "settings.widget.home-assistant.target",
-      "help_key": "settings.widget.home-assistant.target_help",
+      "label_key": "settings.widget.home-assistant-edge.target",
+      "help_key": "settings.widget.home-assistant-edge.target_help",
       "options_source": "home-assistant",
       "default": ""
     },
     {
       "key": "title",
       "type": "text",
-      "label_key": "settings.widget.home-assistant.title",
-      "placeholder_key": "settings.widget.home-assistant.title_placeholder",
+      "label_key": "settings.widget.home-assistant-edge.title",
+      "placeholder_key": "settings.widget.home-assistant-edge.title_placeholder",
       "default": ""
     },
     {
       "key": "colors",
       "type": "bool",
-      "label_key": "settings.widget.home-assistant.colors",
-      "help_key": "settings.widget.home-assistant.colors_help",
+      "label_key": "settings.widget.home-assistant-edge.colors",
+      "help_key": "settings.widget.home-assistant-edge.colors_help",
       "default": true
     },
     {
       "key": "refresh",
       "type": "float",
-      "label_key": "settings.widget.home-assistant.refresh",
-      "help_key": "settings.widget.home-assistant.refresh_help",
+      "label_key": "settings.widget.home-assistant-edge.refresh",
+      "help_key": "settings.widget.home-assistant-edge.refresh_help",
       "min": 0.5,
       "max": 60,
       "step": 0.5,

@@ -8,7 +8,7 @@ set it up.
 
 | Plugin | What it shows |
 |---|---|
-| [home-assistant](home-assistant/) | Switch, dim and colour a room's lights or watch a camera, live from Home Assistant. |
+| [home-assistant-edge](home-assistant-edge/) | Switch, dim and colour a room's lights or watch a camera, live from Home Assistant. |
 | [cider](cider/) | Apple Music through Cider: a player with seeking, Up Next, playlists, recently played and lyrics. |
 | [sabnzbd](sabnzbd/) | What SABnzbd is downloading: speed, time left, status, and what is being unpacked. |
 | [qbittorrent](qbittorrent/) | What qBittorrent is downloading and seeding, how fast, and what is stuck. |

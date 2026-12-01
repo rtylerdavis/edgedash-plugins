@@ -33,7 +33,11 @@ hides the button on a tile that should not have one.
 
 ## Layout
 
-- `home-assistant/` is the plugin itself: `manifest.json`, `module.py` (the
+In the store it is `home-assistant-edge`, since `home-assistant` is a DECK//SWITCH
+plugin there. Its module, and with it its settings, is called `home-assistant`.
+
+
+- `home-assistant-edge/` is the plugin itself: `manifest.json`, `module.py` (the
   backend module), `client.py` (the WebSocket client), `Widget.qml` (the
   view) and `locales/`.
 - `tests/test_home_assistant.py` (in the repository) runs the module against a

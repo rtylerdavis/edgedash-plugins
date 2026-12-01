@@ -102,7 +102,7 @@ Item {
     readonly property bool narrow: width < 320
 
     function tr(key, fallback) {
-        return bridge.tr("widget.home-assistant." + key, fallback)
+        return bridge.tr("widget.home-assistant-edge." + key, fallback)
     }
 
     ListModel { id: lights }

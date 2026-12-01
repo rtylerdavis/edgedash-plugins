@@ -18,7 +18,7 @@ from typing import Any
 
 from websockets.asyncio.server import ServerConnection, serve
 
-PLUGIN = Path(__file__).resolve().parent.parent / "home-assistant"
+PLUGIN = Path(__file__).resolve().parent.parent / "home-assistant-edge"
 
 
 def load_plugin() -> types.ModuleType:

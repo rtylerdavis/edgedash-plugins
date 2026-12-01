@@ -85,6 +85,16 @@ Item {
         if (g.pending) return Ui.warn
         return g.status === "running" ? Ui.ok : g.status === "paused" ? Ui.warn : Ui.muted
     }
+    /** The GPU's steady load: the two-minute average, or the latest reading until there is one. */
+    function gpuLoad(gpu) {
+        return gpu.busy_avg !== null && gpu.busy_avg !== undefined ? gpu.busy_avg : gpu.busy
+    }
+    /** The GPU bar's figures: the average and the latest reading, which swings with each burst. */
+    function gpuValue(gpu) {
+        var now = Math.round(gpu.busy * 100)
+        if (gpu.busy_avg === null || gpu.busy_avg === undefined) return now + "%"
+        return tr("gpu_value").replace("{avg}", Math.round(gpu.busy_avg * 100)).replace("{now}", now)
+    }
     /** The GPU's engines in a line: video (Quick Sync), 3D, enhance. */
     function gpuEngines(gpu) {
         var e = gpu && gpu.engines ? gpu.engines : {}
@@ -190,7 +200,7 @@ Item {
                 var n = root.nodes[0]
                 return root.tr("cpu") + " " + Math.round(n.cpu * 100) + "%  ·  " + root.tr("memory") + " "
                        + root.pct(n.mem, n.maxmem) + "%  ·  "
-                       + (n.gpu ? root.tr("gpu") + " " + Math.round(n.gpu.busy * 100) + "%  ·  " : "")
+                       + (n.gpu ? root.tr("gpu") + " " + Math.round(root.gpuLoad(n.gpu) * 100) + "%  ·  " : "")
                        + ""
                        + root.tr("guests_running").replace("{running}", root.payload.counts.running)
                              .replace("{total}", root.payload.counts.guests)
@@ -555,9 +565,9 @@ Item {
             label: root.tr("gpu")
             detail: host && host.gpu ? root.gpuEngines(host.gpu)
                     + (host.gpu.freq_mhz ? "  ·  " + root.tr("ghz").replace("{n}", (host.gpu.freq_mhz / 1000).toFixed(1)) : "") : ""
-            value: host && host.gpu ? Math.round(host.gpu.busy * 100) + "%" : ""
-            fraction: host && host.gpu ? host.gpu.busy : 0
-            tint: root.load(host && host.gpu ? host.gpu.busy : 0)
+            value: host && host.gpu ? root.gpuValue(host.gpu) : ""
+            fraction: host && host.gpu ? root.gpuLoad(host.gpu) : 0
+            tint: root.load(host && host.gpu ? root.gpuLoad(host.gpu) : 0)
         }
         Bar {
             Layout.fillWidth: true

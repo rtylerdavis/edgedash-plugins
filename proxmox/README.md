@@ -66,8 +66,13 @@ No extra package needed; it reads `/proc` and sysfs and writes nothing.
 
 With **gpu_url** set, the host gets a GPU bar (the busiest engine, and the
 three of them in a line), and a guest using the GPU shows it on its chip,
-its row and its detail. The module reads the reporter with a client of its
-own, so the Proxmox token never goes there.
+its row and its detail. The host's bar and the compact tile's line show the
+busiest engine averaged over the last two minutes, the bar with the latest
+reading beside it. A transcode works in bursts (Plex races ahead to fill a
+buffer, then pauses), so a single reading swings between near idle and near
+full on one stream; the average is what the stream actually costs. The
+module reads the reporter with a client of its own, so the Proxmox token
+never goes there.
 
 The reporter has no login, so bind it to an address only your own network
 reaches (a LAN or tailnet address, never a public one). Set that address in

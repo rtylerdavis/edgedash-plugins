@@ -118,7 +118,7 @@ GPU = {"available": True, "host": "pve1", "interval": 2.0, "busy": 0.62, "freq_m
        "clients": [{"pid": 4242, "name": "Plex Transcoder", "vmid": 100,
                     "engines": {"render": 0.05, "copy": 0.0, "video": 0.6, "video-enhance": 0.2}},
                    {"pid": 5151, "name": "jellyfin", "vmid": 104, "engines": {"video": 0.02}}],
-       "history": {"video": [0.1, 0.4, 0.62]}}
+       "history": {"video": [0.1, 0.4, 0.62], "render": [0.9, 0.9, 0.0], "copy": []}}
 
 
 class FakePVE:
@@ -354,6 +354,8 @@ async def main() -> None:
     host_gpu = data3["nodes"][0]["gpu"]
     assert host_gpu["busy"] == 0.62 and host_gpu["engines"]["video"] == 0.62 and host_gpu["freq_mhz"] == 1100
     assert host_gpu["video_history"] == [0.1, 0.4, 0.62]
+    assert host_gpu["busy_avg"] == 0.6, "the busiest class on average, not the busiest right now"
+    assert plugin.gpu_summary({"engines": {"video": 0.3}})["busy_avg"] is None, "no history yet: no average"
     by_id = {g["vmid"]: g for g in data3["guests"]}
     assert by_id[100]["gpu"] == {"busy": 0.6, "engines": {"render": 0.05, "copy": 0.0, "video": 0.6, "video-enhance": 0.2}}
     assert by_id[104]["gpu"]["busy"] == 0.02 and by_id[101]["gpu"] is None

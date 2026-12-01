@@ -182,10 +182,20 @@ def failed_tasks(tasks: list[dict[str, Any]], since: float) -> list[dict[str, An
 
 
 def gpu_summary(gpu: dict[str, Any]) -> dict[str, Any]:
-    """The host's GPU for the tile: busy per engine class, the busiest, the clock."""
+    """The host's GPU for the tile: busy per engine class, the busiest, the clock.
+
+    `busy` is the latest two-second reading. A transcode does not run at one
+    speed: Plex races ahead until it has a buffer, then pauses, so that reading
+    swings between near zero and near full on a single stream. `busy_avg` is
+    what the work costs: the busiest engine class averaged over the reporter's
+    history (two minutes), or None while it has none.
+    """
     engines = {k: _num(v) for k, v in (gpu.get("engines") or {}).items()}
+    history = gpu.get("history") or {}
+    means = [sum(map(_num, s)) / len(s) for s in history.values() if isinstance(s, list) and s]
     return {
         "busy": max(engines.values(), default=0.0),
+        "busy_avg": round(max(means), 4) if means else None,
         "engines": engines,
         "freq_mhz": _int(gpu.get("freq_mhz")),
         "max_freq_mhz": _int(gpu.get("max_freq_mhz")),

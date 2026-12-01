@@ -2,7 +2,7 @@
   "app": "edgedash",
   "type": "widget",
   "id": "proxmox",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "min_app_version": "1.7.3",
   "name": {
     "de": "Proxmox VE",

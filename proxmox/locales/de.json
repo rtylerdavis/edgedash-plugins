@@ -95,5 +95,6 @@
   "settings.mod.proxmox.gpu_url_help": "Optional. Proxmox misst die GPU nicht; der Reporter aus dem Repository des Plugins tut es, auf dem Host (siehe README), etwa http://192.168.1.10:9101/gpu.",
   "widget.proxmox.gpu": "GPU",
   "widget.proxmox.gpu_engines": "Video {video}%  ·  3D {render}%  ·  Verbessern {enhance}%",
-  "widget.proxmox.ghz": "{n} GHz"
+  "widget.proxmox.ghz": "{n} GHz",
+  "widget.proxmox.gpu_value": "Ø {avg}%  ·  jetzt {now}%"
 }

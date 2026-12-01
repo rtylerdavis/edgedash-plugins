@@ -16,7 +16,7 @@
     "de": "Verbindet sich über die WebSocket-API mit Home Assistant im lokalen Netz. Jede Kachel zeigt entweder einen Raum, mit einem Schalter für alle Lampen und einer Taste pro Lampe (seitlich über eine Lampe ziehen dimmt sie, auf dem Raumschalter hoch und runter dimmt den Raum), oder eine Kamera, deren Bild sich alle paar Sekunden erneuert. Unter dem Raumschalter gibt die Farbtaste den Farblampen des Raums eine Farbe oder ein Weiß aus deiner Palette. Änderungen in Home Assistant erscheinen sofort.\n\nEinrichtung: In Home Assistant unter Profil, Sicherheit ein langlebiges Zugriffstoken anlegen, dann Adresse und Token in den Plugin-Einstellungen eintragen. Danach im Layout-Editor die Kachel platzieren und unter „Anzeigen“ einen Raum oder eine Kamera wählen.",
     "en": "Connects to Home Assistant on your network through its WebSocket API. Each tile shows either a room, with one switch for all of its lights and a button per light (drag sideways across a light to dim it, or up and down on the room switch to dim the room), or a camera whose picture refreshes every few seconds. Under the room switch, the colour button gives the room's colour lights a colour or a white from your palette. Changes made in Home Assistant show up at once.\n\nSetup: in Home Assistant, open your profile, Security, and create a long-lived access token. Enter the address and the token in the plugin settings. Then place the tile in the layout editor and pick a room or a camera under \"Show\"."
   },
-  "author": "tyler",
+  "author": "rtylerdavis",
   "license": "MIT",
   "category": "other",
   "accent": "#18bcf2",

@@ -16,7 +16,7 @@
     "en": "The latest requests with poster, who asked and where each one stands, including download progress. Two chips switch between all requests and the ones waiting for approval. Pending requests can be approved with one tap, or declined after a confirmation.\n\nSetup: in Seerr open Settings, General, and copy the API key. Enter Seerr's address and the key in the plugin settings.",
     "de": "Die neuesten Anfragen mit Poster, wer angefragt hat und wie weit sie sind, samt Download-Fortschritt. Zwei Chips wechseln zwischen allen Anfragen und den ausstehenden. Ausstehende lassen sich mit einem Tipp freigeben oder nach einer Rückfrage ablehnen.\n\nEinrichtung: In Seerr unter Settings, General den API-Schlüssel kopieren, dann Adresse und Schlüssel in den Plugin-Einstellungen eintragen."
   },
-  "author": "tyler",
+  "author": "rtylerdavis",
   "license": "MIT",
   "category": "media",
   "accent": "#6366f1",

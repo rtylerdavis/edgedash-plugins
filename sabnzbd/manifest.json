@@ -16,7 +16,7 @@
     "en": "The overall speed with a curve, every download with its progress, size and time left, the jobs being verified, repaired or extracted, and the last few that finished or failed. One button pauses and resumes the queue.\n\nSetup: in SABnzbd open Config, General, and copy the API key. Enter SABnzbd's address and the key in the plugin settings.",
     "de": "Das Gesamttempo mit Kurve, jeder Download mit Fortschritt, Größe und Restzeit, die Aufträge in Prüfung, Reparatur oder beim Entpacken, und die letzten fertigen oder fehlgeschlagenen. Ein Knopf pausiert die Warteschlange und setzt sie fort.\n\nEinrichtung: In SABnzbd unter Config, General den API-Schlüssel kopieren, dann Adresse und Schlüssel in den Plugin-Einstellungen eintragen."
   },
-  "author": "tyler",
+  "author": "rtylerdavis",
   "license": "MIT",
   "category": "monitoring",
   "accent": "#f5c211",

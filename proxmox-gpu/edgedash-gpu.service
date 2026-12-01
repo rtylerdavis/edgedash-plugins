@@ -1,0 +1,27 @@
+[Unit]
+Description=Edge Dash GPU reporter (Intel engine use for the Proxmox tile)
+# Bound to one address: wait for the network (and Tailscale, for a tailnet
+# address), and try again until the address is there.
+After=network-online.target tailscaled.service
+Wants=network-online.target
+
+[Service]
+# The host's LAN or tailnet address: the reporter has no login.
+ExecStart=/usr/bin/python3 /usr/local/lib/edgedash-gpu/edgedash-gpu.py --listen 192.168.1.10:9101
+Restart=always
+RestartSec=10
+# Root, to read other processes' fdinfo; it reads /proc and sysfs and writes nothing.
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=CAP_SYS_PTRACE CAP_DAC_READ_SEARCH
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target

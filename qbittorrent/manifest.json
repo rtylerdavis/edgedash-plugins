@@ -1,0 +1,52 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "qbittorrent",
+  "version": "0.1.1",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "qBittorrent",
+    "en": "qBittorrent"
+  },
+  "summary": {
+    "de": "Was qBittorrent lädt und seedet, wie schnell, und was hängt.",
+    "en": "What qBittorrent is downloading and seeding, how fast, and what is stuck."
+  },
+  "description": {
+    "en": "Down and up speed with curves, and one row per torrent with progress, size, time left, seeds or ratio. Four chips filter the rows: downloading, seeding, stalled or errored, and all. The gauge button switches qBittorrent's alternative speed limits.\n\nSetup: enter qBittorrent's Web UI address. If qBittorrent trusts this machine's network (Web UI, bypass authentication for clients in whitelisted subnets), no account is needed; otherwise enter its username and password.",
+    "de": "Down- und Upload-Tempo mit Kurven, und eine Zeile pro Torrent mit Fortschritt, Größe, Restzeit, Seeds oder Ratio. Vier Chips filtern: lädt, seedet, hängt oder Fehler, und alle. Der Tacho-Knopf schaltet qBittorrents alternative Tempolimits.\n\nEinrichtung: Die Adresse der Web-Oberfläche eintragen. Vertraut qBittorrent dem Netz dieses Rechners (Web UI, Authentifizierung für Clients in freigegebenen Subnetzen umgehen), braucht es kein Konto; sonst Benutzername und Passwort eintragen."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "monitoring",
+  "accent": "#2f67ba",
+  "symbol": "ti:download",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "qbittorrent"
+  ],
+  "variants": [
+    "compact"
+  ],
+  "options": [
+    {
+      "key": "start_filter",
+      "type": "select",
+      "default": "downloading",
+      "label_key": "settings.widget.qbittorrent.start_filter",
+      "options": [
+        "downloading",
+        "seeding",
+        "problems",
+        "all"
+      ],
+      "option_label_keys": [
+        "settings.widget.qbittorrent.start_downloading",
+        "settings.widget.qbittorrent.start_seeding",
+        "settings.widget.qbittorrent.start_problems",
+        "settings.widget.qbittorrent.start_all"
+      ]
+    }
+  ]
+}

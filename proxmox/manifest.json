@@ -1,0 +1,75 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "proxmox",
+  "version": "0.3.0",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "Proxmox VE",
+    "en": "Proxmox VE"
+  },
+  "summary": {
+    "de": "Zustand des Proxmox-Hosts, seine Container und VMs, Speicher und Warnungen, mit Start, Herunterfahren und Neustart.",
+    "en": "Your Proxmox host's health, its containers and VMs, storage and alerts, with start, shut down and reboot."
+  },
+  "description": {
+    "en": "Five views, picked per tile: an overview of the host (CPU, memory, root disk, the guests at a glance, the worst alerts), every guest with its usage, one guest in detail with its CPU over the last hour, the storage with the physical disks and their SMART health, and the alerts on their own.\n\nAlerts are worked out on the tile's side of things: a backup or any other task whose latest run failed, a guest in a backup job without a recent backup, storage filling up, a disk failing SMART, a node offline, and pending updates. Handy on a host whose own notification mail goes nowhere.\n\nGuests can be started, shut down or rebooted from the tile, each after a confirmation.\n\nSetup: create an API token in Proxmox (Datacenter, Permissions, API Tokens) and give it a role with Sys.Audit, VM.Audit and Datastore.Audit on /, plus VM.PowerMgmt for the power buttons. Enter the address, the token ID (user@realm!name) and the secret in the plugin settings.",
+    "de": "Fünf Ansichten, je Kachel gewählt: eine Übersicht über den Host (CPU, Speicher, Root-Platte, die Gäste auf einen Blick, die dringendsten Warnungen), alle Gäste mit ihrer Auslastung, ein Gast im Detail mit seiner CPU der letzten Stunde, der Speicher samt physischer Platten und ihrem SMART-Zustand, und die Warnungen für sich.\n\nWarnungen entstehen hier: ein Backup oder eine andere Aufgabe, deren letzter Lauf fehlschlug, ein Gast in einem Backup-Job ohne aktuelles Backup, volllaufender Speicher, eine Platte mit SMART-Fehler, ein Knoten offline und anstehende Updates.\n\nGäste lassen sich von der Kachel aus starten, herunterfahren oder neu starten, jeweils nach einer Rückfrage.\n\nEinrichtung: In Proxmox ein API-Token anlegen (Datacenter, Permissions, API Tokens) und ihm eine Rolle mit Sys.Audit, VM.Audit und Datastore.Audit auf / geben, dazu VM.PowerMgmt für die Schalter. Adresse, Token-ID (user@realm!name) und Geheimnis in den Plugin-Einstellungen eintragen."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "monitoring",
+  "accent": "#e57000",
+  "symbol": "ti:server-2",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "proxmox"
+  ],
+  "variants": [
+    "compact"
+  ],
+  "options": [
+    {
+      "key": "view",
+      "type": "select",
+      "default": "overview",
+      "options": [
+        "overview",
+        "guests",
+        "guest",
+        "storage",
+        "alerts"
+      ],
+      "option_label_keys": [
+        "settings.widget.proxmox.view_overview",
+        "settings.widget.proxmox.view_guests",
+        "settings.widget.proxmox.view_guest",
+        "settings.widget.proxmox.view_storage",
+        "settings.widget.proxmox.view_alerts"
+      ],
+      "label_key": "settings.widget.proxmox.view"
+    },
+    {
+      "key": "target",
+      "type": "select",
+      "default": "",
+      "options_source": "proxmox",
+      "label_key": "settings.widget.proxmox.target",
+      "help_key": "settings.widget.proxmox.target_help",
+      "depends_on": {
+        "view": [
+          "guest",
+          "storage"
+        ]
+      }
+    },
+    {
+      "key": "controls",
+      "type": "bool",
+      "default": true,
+      "label_key": "settings.widget.proxmox.controls",
+      "help_key": "settings.widget.proxmox.controls_help"
+    }
+  ]
+}

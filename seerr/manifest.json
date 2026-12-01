@@ -1,0 +1,48 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "seerr",
+  "version": "0.2.0",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "Seerr / Overseerr",
+    "en": "Seerr / Overseerr"
+  },
+  "summary": {
+    "de": "Anfragen aus Seerr, Overseerr oder Jellyseerr mit Status, und ausstehende freigeben.",
+    "en": "Requests from Seerr, Overseerr or Jellyseerr with their status, and approving pending ones."
+  },
+  "description": {
+    "en": "The latest requests with poster, who asked and where each one stands, including download progress. Two chips switch between all requests and the ones waiting for approval. Pending requests can be approved with one tap, or declined after a confirmation.\n\nSetup: in Seerr open Settings, General, and copy the API key. Enter Seerr's address and the key in the plugin settings.",
+    "de": "Die neuesten Anfragen mit Poster, wer angefragt hat und wie weit sie sind, samt Download-Fortschritt. Zwei Chips wechseln zwischen allen Anfragen und den ausstehenden. Ausstehende lassen sich mit einem Tipp freigeben oder nach einer Rückfrage ablehnen.\n\nEinrichtung: In Seerr unter Settings, General den API-Schlüssel kopieren, dann Adresse und Schlüssel in den Plugin-Einstellungen eintragen."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "media",
+  "accent": "#6366f1",
+  "symbol": "ti:movie",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "seerr"
+  ],
+  "variants": [
+    "compact"
+  ],
+  "options": [
+    {
+      "key": "start_filter",
+      "type": "select",
+      "default": "all",
+      "label_key": "settings.widget.seerr.start_filter",
+      "options": [
+        "all",
+        "pending"
+      ],
+      "option_label_keys": [
+        "settings.widget.seerr.start_all",
+        "settings.widget.seerr.start_pending"
+      ]
+    }
+  ]
+}

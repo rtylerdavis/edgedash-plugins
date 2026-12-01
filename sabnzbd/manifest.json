@@ -1,0 +1,32 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "sabnzbd",
+  "version": "0.2.0",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "SABnzbd",
+    "en": "SABnzbd"
+  },
+  "summary": {
+    "de": "Was SABnzbd gerade lädt: Tempo, Restzeit, Status, und was entpackt wird.",
+    "en": "What SABnzbd is downloading: speed, time left, status, and what is being unpacked."
+  },
+  "description": {
+    "en": "The overall speed with a curve, every download with its progress, size and time left, the jobs being verified, repaired or extracted, and the last few that finished or failed. One button pauses and resumes the queue.\n\nSetup: in SABnzbd open Config, General, and copy the API key. Enter SABnzbd's address and the key in the plugin settings.",
+    "de": "Das Gesamttempo mit Kurve, jeder Download mit Fortschritt, Größe und Restzeit, die Aufträge in Prüfung, Reparatur oder beim Entpacken, und die letzten fertigen oder fehlgeschlagenen. Ein Knopf pausiert die Warteschlange und setzt sie fort.\n\nEinrichtung: In SABnzbd unter Config, General den API-Schlüssel kopieren, dann Adresse und Schlüssel in den Plugin-Einstellungen eintragen."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "monitoring",
+  "accent": "#f5c211",
+  "symbol": "ti:download",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "sabnzbd"
+  ],
+  "variants": [
+    "compact"
+  ]
+}

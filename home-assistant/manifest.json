@@ -1,0 +1,71 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "home-assistant",
+  "version": "0.3.0",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "Home Assistant",
+    "en": "Home Assistant"
+  },
+  "summary": {
+    "de": "Das Licht eines Raums schalten, dimmen und färben oder eine Kamera ansehen, live aus Home Assistant.",
+    "en": "Switch, dim and colour a room's lights or watch a camera, live from Home Assistant."
+  },
+  "description": {
+    "de": "Verbindet sich über die WebSocket-API mit Home Assistant im lokalen Netz. Jede Kachel zeigt entweder einen Raum, mit einem Schalter für alle Lampen und einer Taste pro Lampe (seitlich über eine Lampe ziehen dimmt sie, auf dem Raumschalter hoch und runter dimmt den Raum), oder eine Kamera, deren Bild sich alle paar Sekunden erneuert. Unter dem Raumschalter gibt die Farbtaste den Farblampen des Raums eine Farbe oder ein Weiß aus deiner Palette. Änderungen in Home Assistant erscheinen sofort.\n\nEinrichtung: In Home Assistant unter Profil, Sicherheit ein langlebiges Zugriffstoken anlegen, dann Adresse und Token in den Plugin-Einstellungen eintragen. Danach im Layout-Editor die Kachel platzieren und unter „Anzeigen“ einen Raum oder eine Kamera wählen.",
+    "en": "Connects to Home Assistant on your network through its WebSocket API. Each tile shows either a room, with one switch for all of its lights and a button per light (drag sideways across a light to dim it, or up and down on the room switch to dim the room), or a camera whose picture refreshes every few seconds. Under the room switch, the colour button gives the room's colour lights a colour or a white from your palette. Changes made in Home Assistant show up at once.\n\nSetup: in Home Assistant, open your profile, Security, and create a long-lived access token. Enter the address and the token in the plugin settings. Then place the tile in the layout editor and pick a room or a camera under \"Show\"."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "other",
+  "accent": "#18bcf2",
+  "symbol": "ti:home-bolt",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "home-assistant"
+  ],
+  "variants": [
+    "compact"
+  ],
+  "dependencies": {
+    "python": [
+      "websockets>=13.0"
+    ]
+  },
+  "options": [
+    {
+      "key": "target",
+      "type": "select",
+      "label_key": "settings.widget.home-assistant.target",
+      "help_key": "settings.widget.home-assistant.target_help",
+      "options_source": "home-assistant",
+      "default": ""
+    },
+    {
+      "key": "title",
+      "type": "text",
+      "label_key": "settings.widget.home-assistant.title",
+      "placeholder_key": "settings.widget.home-assistant.title_placeholder",
+      "default": ""
+    },
+    {
+      "key": "colors",
+      "type": "bool",
+      "label_key": "settings.widget.home-assistant.colors",
+      "help_key": "settings.widget.home-assistant.colors_help",
+      "default": true
+    },
+    {
+      "key": "refresh",
+      "type": "float",
+      "label_key": "settings.widget.home-assistant.refresh",
+      "help_key": "settings.widget.home-assistant.refresh_help",
+      "min": 0.5,
+      "max": 60,
+      "step": 0.5,
+      "default": 2
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "app": "edgedash",
+  "type": "widget",
+  "id": "tautulli",
+  "version": "0.2.0",
+  "min_app_version": "1.7.3",
+  "name": {
+    "de": "Tautulli",
+    "en": "Tautulli"
+  },
+  "summary": {
+    "de": "Was gerade auf Plex läuft, wie es ausgeliefert wird, von wo, mit wie viel Bandbreite, und was zuletzt lief.",
+    "en": "What is playing on Plex, how it is delivered, from where and at what bandwidth, and what played last."
+  },
+  "description": {
+    "en": "The top half shows every stream with poster, who and on what, progress, direct play, direct stream or transcode (with resolution and hardware transcoding), LAN or WAN with the address, and bandwidth. The bottom half lists the most recent plays. With nothing playing, the history gets the whole tile. Compact shows only what plays.\n\nSetup: in Tautulli open Settings, Web Interface, and copy the API key. Enter Tautulli's address and the key in the plugin settings. Posters are cached in ~/.cache/edge-dashboard/tautulli-posters.",
+    "de": "Oben jeder laufende Stream mit Poster, wer auf welchem Gerät, Fortschritt, Direct Play, Direct Stream oder Transcode (mit Auflösung und Hardware-Transcoding), LAN oder WAN mit Adresse, und Bandbreite. Unten die letzten Wiedergaben. Läuft nichts, bekommt der Verlauf die ganze Kachel. Kompakt zeigt nur, was läuft.\n\nEinrichtung: In Tautulli unter Settings, Web Interface den API-Schlüssel kopieren, dann Adresse und Schlüssel in den Plugin-Einstellungen eintragen. Poster liegen zwischengespeichert in ~/.cache/edge-dashboard/tautulli-posters."
+  },
+  "author": "tyler",
+  "license": "MIT",
+  "category": "media",
+  "accent": "#e5a00d",
+  "symbol": "ti:device-tv",
+  "view": "Widget.qml",
+  "module": "module.py",
+  "modules": [
+    "tautulli"
+  ],
+  "variants": [
+    "compact"
+  ]
+}

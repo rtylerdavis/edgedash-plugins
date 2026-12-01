@@ -857,6 +857,8 @@ Item {
                 color: Qt.rgba(Ui.bg.r, Ui.bg.g, Ui.bg.b, 1)
                 border.width: 1
                 border.color: Qt.tint(color, Qt.alpha(Ui.accent, 0.5))
+                /** Too narrow for the chips beside the close button: the palette is for the whole room. */
+                readonly property bool tight: width < 220
 
                 // A tap beside the swatches closes it, and nothing reaches the room below.
                 MouseArea {
@@ -875,7 +877,7 @@ Item {
 
                         // Whole room, or one light. Only worth asking with more than one.
                         Flickable {
-                            visible: root.paletteLights.length > 1
+                            visible: !sheet.tight && root.paletteLights.length > 1
                             Layout.fillWidth: true
                             Layout.preferredHeight: 44
                             clip: true
@@ -908,7 +910,7 @@ Item {
                             }
                         }
                         Text {
-                            visible: root.paletteLights.length <= 1
+                            visible: !sheet.tight && root.paletteLights.length <= 1
                             text: root.paletteLights.length === 1 ? root.paletteLights[0].name
                                                                   : root.tr("colors", "Colour")
                             color: Ui.muted
@@ -917,6 +919,7 @@ Item {
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }
+                        Item { visible: sheet.tight; Layout.fillWidth: true }
                         IconButton {
                             icon: "x"
                             tint: Ui.muted
@@ -934,15 +937,19 @@ Item {
                         flickableDirection: Flickable.VerticalFlick
                         boundsBehavior: Flickable.StopAtBounds
 
-                        readonly property int gap: 12
+                        readonly property int gap: width < 150 ? 8 : 12
                         readonly property int count: Math.max(1, root.swatches.length)
-                        /** The biggest swatch that fits them all, down to 48; past that they scroll. */
+                        /**
+                         * The biggest swatch that fits them all, never wider than the
+                         * palette, and not under a finger's width; past that they scroll.
+                         */
+                        readonly property int smallest: Math.max(1, Math.min(Ui.touch, Math.floor(width)))
                         readonly property int size: {
-                            for (var s = 88; s > 48; s -= 4) {
+                            for (var s = Math.min(88, Math.floor(width)); s > smallest; s -= 2) {
                                 var columns = Math.max(1, Math.floor((width + gap) / (s + gap)))
                                 if (Math.ceil(count / columns) * (s + gap) - gap <= height) return s
                             }
-                            return 48
+                            return smallest
                         }
                         readonly property int columns: Math.max(1, Math.min(count,
                             Math.floor((width + gap) / (size + gap))))

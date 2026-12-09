@@ -10,6 +10,8 @@ pause, the position) and asks the REST API for the rest:
   only when Apple says it has some: Cider's "current lyrics" waits forever
   on a song without), and soon after, Recently played
 * now and then: the library playlists (every PLAYLISTS_EVERY seconds)
+* when the tile asks: the playing song's album with its tracks, through
+  `/api/v2/amapi/catalog` (Apple's catalog, the listener's storefront)
 
 Recently played comes from Apple Music itself, through Cider's passthrough
 (`/api/v1/amapi/run-v3`, path `/v1/me/recent/played`): albums, playlists and
@@ -19,6 +21,10 @@ The position is not sent with every tick: a frame carries the position and
 the moment it was true, and the tile runs its own clock from there. A frame
 goes out when the song, the state or something the tile shows changes, or
 when the clock would be more than DRIFT seconds off.
+
+When Cider is closed, the tile offers to open it: `launch` starts the app
+from its desktop entry, outside the dashboard's service (see host.detach),
+and the module looks for it every two seconds until it answers.
 """
 
 from __future__ import annotations
@@ -26,8 +32,11 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
+import os
 import re
+import shlex
 import time
+from pathlib import Path
 from typing import Any, ClassVar
 
 import httpx
@@ -35,6 +44,7 @@ from loguru import logger
 from websockets.asyncio.client import connect
 from websockets.exceptions import WebSocketException
 
+from backend import host
 from backend.modules.base import Module, SettingField, register_module
 
 NAME = "cider"
@@ -48,7 +58,21 @@ RECENT_EVERY = 300.0
 STATION_EVERY = 6 * 3600.0
 #: Up Next entries sent to the tile.
 QUEUE_MAX = 40
+#: Queue entries asked for at once: Cider refuses more than 200 (HTTP 400).
+QUEUE_LIMIT = 200
 ART = 300
+#: Seconds to keep looking for Cider after the tile asked to open it.
+LAUNCH_WAIT = 60.0
+#: How often to look for Cider while it starts.
+WAKE_EVERY = 2.0
+#: Seconds play_album waits for Cider's queue to hold the album.
+QUEUE_WAIT = 5.0
+#: Albums kept for play_album, the newest last.
+ALBUMS_KEPT = 8
+#: Desktop entries that start Cider, by file name: the package, and Flatpaks.
+CIDER_ENTRIES = ("cider", "sh.cider.cider", "sh.cider.genten")
+#: Exec field codes (desktop entry spec), left out of the command.
+FIELD_CODES = {"%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%i", "%c", "%k", "%v", "%m"}
 
 
 def art(artwork: Any, size: int = ART) -> str:
@@ -60,6 +84,64 @@ def art(artwork: Any, size: int = ART) -> str:
 def resized(url: str, size: int) -> str:
     """An Apple artwork address that already has a size, at another size."""
     return re.sub(r"/\d+x\d+bb\.", f"/{size}x{size}bb.", url)
+
+
+def _app_dirs() -> list[Path]:
+    """Where desktop entries live. The dashboard's service does not always get
+    the session's XDG_DATA_DIRS, so Flatpak's exports are added by hand."""
+    home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local" / "share")
+    roots = [home, *(os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":"),
+             str(Path(home) / "flatpak" / "exports" / "share"), "/var/lib/flatpak/exports/share"]
+    out: list[Path] = []
+    for root in roots:
+        folder = Path(root) / "applications"
+        if root and folder not in out:
+            out.append(folder)
+    return out
+
+
+def _desktop_fields(text: str) -> dict[str, str]:
+    """The keys of a desktop file's [Desktop Entry] group, the first of each."""
+    fields: dict[str, str] = {}
+    group = ""
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            group = line
+        elif group == "[Desktop Entry]" and "=" in line:
+            key, value = line.split("=", 1)
+            fields.setdefault(key.strip(), value.strip())
+    return fields
+
+
+def launch_command(entries: tuple[str, ...], name: str, dirs: list[Path] | None = None) -> list[str] | None:
+    """The command of the first desktop entry for an app, by file name or Name,
+    without field codes and Flatpak's file-forwarding marks. None: not installed."""
+    for folder in dirs if dirs is not None else _app_dirs():
+        if not folder.is_dir():
+            continue
+        for entry in sorted(folder.glob("*.desktop")):
+            try:
+                fields = _desktop_fields(entry.read_text(encoding="utf-8", errors="replace"))
+            except OSError:
+                continue
+            if entry.stem.lower() not in entries and fields.get("Name", "").lower() != name.lower():
+                continue
+            if fields.get("Hidden", "").lower() == "true":
+                continue
+            try:
+                argv = shlex.split(fields.get("Exec", ""))
+            except ValueError:
+                continue
+            argv = [a for a in argv if a not in FIELD_CODES and not a.startswith("@@")]
+            if argv:
+                return argv
+    return None
+
+
+def _local(url: str) -> bool:
+    """Whether the API address is this computer: only then can the tile open Cider."""
+    return re.match(r"^https?://(127\.0\.0\.1|localhost|\[::1\])(:\d+)?(/|$)", url) is not None
 
 
 def _reason(exc: Exception) -> str:
@@ -98,6 +180,15 @@ class CiderModule(Module):
 
         self.error = ""
         self.auth_failed = False
+        #: Cider is not running here: nothing answers on its port.
+        self.closed = False
+        #: How to start Cider here, None when it is not installed or the API is elsewhere.
+        self.launch_argv: list[str] | None = (
+            launch_command(CIDER_ENTRIES, "Cider") if _local(self.url) else None)
+        #: Until when a launch is being waited for (epoch seconds).
+        self.launching_until = 0.0
+        #: Albums the tile opened, by id, for play_album.
+        self.albums: dict[str, dict[str, Any]] = {}
         self.song: dict[str, Any] | None = None
         self.playing = False
         self.state = "stopped"
@@ -203,8 +294,13 @@ class CiderModule(Module):
             if now - self.station_at >= STATION_EVERY:
                 await self._refresh_station()
             self.error = ""
+            self.closed = False
         except (httpx.HTTPError, ValueError) as exc:
             self.error = _reason(exc)
+            self.closed = isinstance(exc, httpx.ConnectError)
+            if self.closed:
+                # Cider was quit: the last song is gone with it.
+                self.song, self.queue, self.lyrics, self.playing = None, [], None, False
             logger.debug(f"cider: {self.error}")
         self.last = self.payload()
         return self.last
@@ -239,10 +335,18 @@ class CiderModule(Module):
                 self.song, self.lyrics = None, None
                 return
             colours = now.get("artwork") or {}
-            song_id = str((now.get("playParams") or {}).get("id") or "")
+            params = now.get("playParams") or {}
+            song_id = str(params.get("id") or "")
+            # A library song ("i.…") has its catalog id beside it, if Apple has one.
+            catalog = str(params.get("catalogId") or "")
+            if not catalog and not song_id.startswith("i.") and not params.get("isLibrary"):
+                catalog = song_id
+            album = re.search(r"/album/[^/?]+/(\d+)", str(now.get("url") or ""))
             changed = self.song is None or self.song.get("id") != song_id
             self.song = {
                 "id": song_id,
+                "catalog_id": catalog if catalog.isdigit() else "",
+                "album_id": album.group(1) if album else "",
                 "name": str(now.get("name") or ""),
                 "artist": str(now.get("artistName") or ""),
                 "album": str(now.get("albumName") or ""),
@@ -262,7 +366,7 @@ class CiderModule(Module):
                     await self._refresh_lyrics(song_id)
 
     async def _refresh_queue(self) -> None:
-        data = await self._data("/api/v2/queue", params={"limit": 200})
+        data = await self._data("/api/v2/queue", params={"limit": QUEUE_LIMIT})
         self.queue_position = int(data.get("position") or 0)
         items = []
         for index, item in enumerate(data.get("items") or []):
@@ -439,8 +543,10 @@ class CiderModule(Module):
             return {"available": False, "reason": "not_configured"}
         if self.auth_failed:
             return {"available": False, "reason": "auth"}
-        if self.error and self.song is None and not self.playlists:
-            return {"available": False, "reason": "error", "error": self.error}
+        if self.closed or (self.error and self.song is None and not self.playlists):
+            return {"available": False, "reason": "error", "error": self.error,
+                    "closed": self.closed, "can_launch": self.launch_argv is not None,
+                    "launching": time.time() < self.launching_until}
         return {
             "available": True,
             "stale": bool(self.error),
@@ -469,11 +575,18 @@ class CiderModule(Module):
         simple = {"toggle": "/api/v2/playback/toggle", "next": "/api/v2/playback/next",
                   "previous": "/api/v2/playback/previous", "shuffle": "/api/v2/playback/shuffle/toggle",
                   "repeat": "/api/v2/playback/repeat/toggle", "add": "/api/v2/library/now-playing/add"}
-        known = {*simple, "seek", "volume", "love", "dislike", "jump", "play"}
+        known = {*simple, "seek", "volume", "love", "dislike", "jump", "play", "launch", "album", "play_album"}
         if action not in known:
             raise NotImplementedError
         if self.client is None:
             return {"ok": False, "error": "Cider is not set up"}
+        if action == "launch":
+            return await self._launch()
+        if action in ("album", "play_album"):
+            try:
+                return await (self._album() if action == "album" else self._play_album(args))
+            except (httpx.HTTPError, ValueError) as exc:
+                return {"ok": False, "error": _reason(exc)}
         try:
             if action in simple:
                 await self._send("POST", simple[action])
@@ -527,4 +640,136 @@ class CiderModule(Module):
         if action in ("jump", "play", "next", "previous"):
             self._spawn(self._song_changed())
         self._changed()
+        return {"ok": True}
+
+    # ------------------------------------------------------------- opening Cider
+
+    async def _launch(self) -> dict[str, Any]:
+        if self.launch_argv is None:
+            return {"ok": False, "error": "Cider is not installed on this computer"}
+        if time.time() < self.launching_until:
+            return {"ok": True}
+        try:
+            host.detach(self.launch_argv)
+        except OSError as exc:
+            return {"ok": False, "error": f"Cider did not start: {exc}"}
+        logger.info(f"cider: starting {self.launch_argv[0]}")
+        self.launching_until = time.time() + LAUNCH_WAIT
+        self._spawn(self._wake())
+        self._changed()
+        return {"ok": True}
+
+    async def _wake(self) -> None:
+        """Look for Cider every two seconds after a launch, rather than waiting
+        for the next poll and the event socket's back-off."""
+        while time.time() < self.launching_until and not self._closing:
+            await asyncio.sleep(WAKE_EVERY)
+            try:
+                await self._refresh_state()
+            except (httpx.HTTPError, ValueError):
+                continue
+            self.error, self.closed, self.launching_until = "", False, 0.0
+            if self._socket_task is not None:
+                self._socket_task.cancel()
+                self._socket_task = asyncio.create_task(self._listen(), name="cider-socket")
+            with contextlib.suppress(httpx.HTTPError, ValueError):
+                await self._refresh_song()
+            self._changed()
+            return
+        self._changed()
+
+    # ------------------------------------------------------------- the album
+
+    async def _album_id(self) -> str:
+        """The playing song's album in Apple's catalog, or "" for a song only in the library."""
+        song = self.song or {}
+        if song.get("album_id") or not song.get("catalog_id"):
+            return str(song.get("album_id") or "")
+        apple = await self._data(f"/api/v2/amapi/catalog/songs/{song['catalog_id']}", params={"include": "albums"})
+        for item in apple.get("data") or []:
+            for album in ((item.get("relationships") or {}).get("albums") or {}).get("data") or []:
+                if str(album.get("id") or "").isdigit():
+                    song["album_id"] = str(album["id"])
+                    return song["album_id"]
+        return ""
+
+    async def _album(self) -> dict[str, Any]:
+        """The playing song's album and its tracks, for the tile's album view."""
+        if self.song is None:
+            return {"ok": False, "error": "nothing is playing"}
+        album_id = await self._album_id()
+        if not album_id:
+            return {"ok": False, "error": "this song's album is not in Apple Music's catalog"}
+        if album_id not in self.albums:
+            apple = await self._data(f"/api/v2/amapi/catalog/albums/{album_id}", params={"include": "tracks"})
+            items = apple.get("data") or []
+            if not items:
+                return {"ok": False, "error": "Apple Music has no such album"}
+            attrs = items[0].get("attributes") or {}
+            tracks = []
+            for track in ((items[0].get("relationships") or {}).get("tracks") or {}).get("data") or []:
+                t = track.get("attributes") or {}
+                if not track.get("id"):
+                    continue
+                tracks.append({
+                    "id": str(track["id"]),
+                    "name": str(t.get("name") or ""),
+                    "artist": str(t.get("artistName") or ""),
+                    "number": int(t.get("trackNumber") or 0),
+                    "disc": int(t.get("discNumber") or 1),
+                    "duration": round(float(t.get("durationInMillis") or 0) / 1000),
+                    # Without playParams Apple will not play it here (not released, region).
+                    "playable": bool(t.get("playParams")),
+                })
+            self.albums[album_id] = {
+                "id": album_id,
+                "name": str(attrs.get("name") or ""),
+                "artist": str(attrs.get("artistName") or ""),
+                "year": str(attrs.get("releaseDate") or "")[:4],
+                "artwork": art(attrs.get("artwork"), ART),
+                "discs": max([t["disc"] for t in tracks] or [1]),
+                "tracks": tracks,
+            }
+            while len(self.albums) > ALBUMS_KEPT:
+                self.albums.pop(next(iter(self.albums)))
+        return {"ok": True, "album": self.albums[album_id]}
+
+    async def _queue_ids(self) -> tuple[list[str], int]:
+        """The ids in Cider's queue, and where in it the playing song is."""
+        data = await self._data("/api/v2/queue", params={"limit": QUEUE_LIMIT})
+        ids = [str(((item or {}).get("track") or {}).get("id") or "") for item in data.get("items") or []]
+        return ids, int(data.get("position") or 0)
+
+    async def _play_album(self, args: dict[str, Any]) -> dict[str, Any]:
+        """Play an opened album from one of its tracks.
+
+        When the queue is that album already (it is playing), this only jumps.
+        Otherwise the album is played from the top, and once Cider's queue
+        holds it, playback jumps to the track: Cider's API has no way to start
+        an album further in.
+        """
+        album = self.albums.get(str(args.get("album") or ""))
+        track = str(args.get("track") or "")
+        if album is None:
+            return {"ok": False, "error": "that album is not open"}
+        playable = [t["id"] for t in album["tracks"] if t["playable"]]
+        if track not in playable:
+            return {"ok": False, "error": "not a playable track of this album"}
+        ids, position = await self._queue_ids()
+        if ids[:len(playable)] != playable:
+            await self._send("POST", "/api/v2/playback/play-collection", {"type": "albums", "id": album["id"]})
+            deadline = time.monotonic() + QUEUE_WAIT
+            while True:
+                await asyncio.sleep(0.25)
+                ids, position = await self._queue_ids()
+                if ids[:len(playable)] == playable:
+                    break
+                if time.monotonic() > deadline:
+                    logger.debug("cider: the album's queue did not arrive; it plays from the top")
+                    self._spawn(self._song_changed())
+                    return {"ok": True}
+        index = ids.index(track)
+        if index != position:
+            await self._send("POST", "/api/v2/queue/jump", {"index": index})
+        self._spawn(self._song_changed())
         return {"ok": True}

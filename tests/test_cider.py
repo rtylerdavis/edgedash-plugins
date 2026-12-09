@@ -53,6 +53,10 @@ class FakeCider:
         self.calls: list[tuple[str, str, Any]] = []
         self.refuse_collection = False
         self.lyrics_asked = 0
+        self.queue = [track("Before", "A"), track("Hell", "Mura Masa"), track("Next One", "B"), track("After That", "C")]
+        self.queue_position = 1
+        #: How many queue reads still show the old queue after play-collection.
+        self.queue_lag = 0
 
     def handler(self, request: httpx.Request) -> httpx.Response:
         if request.headers.get("apptoken") != TOKEN:
@@ -61,6 +65,11 @@ class FakeCider:
         body = json.loads(request.content) if request.content else None
         if method != "GET":
             self.calls.append((method, path, body))
+        if path == "/api/v2/queue":
+            # As Cider 4.0.17 validates it: 1 to 200, else 400 INVALID_REQUEST.
+            limit = int(request.url.params.get("limit", 50))
+            if not 1 <= limit <= 200:
+                return httpx.Response(400, json={"error": "INVALID_REQUEST"})
         ok = httpx.Response(200, json={"data": {}})
         if method == "GET":
             data = {
@@ -75,14 +84,31 @@ class FakeCider:
                     "artwork": {"url": "https://img/600x600bb.png", "bgColor": "f7f7f7"},
                     "durationInMillis": 200000, "hasLyrics": self.has_lyrics, "hasTimeSyncedLyrics": True,
                     "playParams": {"id": "1391147457", "kind": "song"}},
-                "/api/v2/queue": {"position": 1, "items": [track("Before", "A"), track("Hell", "Mura Masa"),
-                                                           track("Next One", "B"), track("After That", "C")]},
+                "/api/v2/queue": {"position": self.queue_position, "items": self.queue}
+                if not self.queue_lag else {"position": 1, "items": [track("Old", "X")]},
                 "/api/v2/library/playlists": {"items": [
                     {"id": "p.abc", "name": "Adventurin Tunes", "artwork": {"url": "https://img/gen/{w}x{h}AM.jpg"}},
                     {"id": "p.bare", "name": "Bangers", "artwork": {"url": ""}}]},
                 "/api/v2/library/playlists/p.bare/songs": {"items": [
                     {"name": f"s{i}", "artwork": {"url": f"https://img/al{i % 5}/600x600bb.png"}} for i in range(12)]},
             }.get(path)
+            if path == "/api/v2/queue" and self.queue_lag:
+                self.queue_lag -= 1
+            if path == "/api/v2/amapi/catalog/songs/1391147457":
+                assert request.url.params.get("include") == "albums"
+                data = {"data": [{"id": "1391147457", "type": "songs", "relationships": {
+                    "albums": {"data": [{"id": "1391147440", "type": "albums"}]}}}]}
+            if path == "/api/v2/amapi/catalog/albums/1391147440":
+                assert request.url.params.get("include") == "tracks"
+                song = lambda i, name, n, play=True: {"id": i, "type": "songs", "attributes": {
+                    "name": name, "artistName": "Mura Masa", "trackNumber": n, "discNumber": 1,
+                    "durationInMillis": 180500, **({"playParams": {"id": i, "kind": "song"}} if play else {})}}
+                data = {"data": [{"id": "1391147440", "type": "albums", "attributes": {
+                    "name": "Soundtrack To A Death", "artistName": "Mura Masa", "releaseDate": "2014-04-07",
+                    "artwork": {"url": "https://img/al/{w}x{h}bb.{f}"}},
+                    "relationships": {"tracks": {"data": [
+                        song("s1", "Prelude", 1), song("1391147457", "Hell", 2),
+                        song("s3", "Not Here", 3, play=False), song("s4", "Coda", 4)]}}}]}
             if path.startswith("/api/v2/lyrics/"):
                 self.lyrics_asked += 1
                 data = {"lines": [{"start": 0, "end": 21.3, "text": "", "empty": True},
@@ -103,6 +129,12 @@ class FakeCider:
                  "artwork": {"url": "https://img/st/{w}x{h}.jpg"}}}]}})
         if path == "/api/v2/playback/play-collection" and self.refuse_collection:
             return httpx.Response(422, json={"error": "NO_PLAYABLE_TRACKS"})
+        if path == "/api/v2/playback/play-collection" and body.get("type") == "albums":
+            self.queue = [{"track": {"id": i, "type": "songs", "attributes": {"name": i}}}
+                          for i in ("s1", "1391147457", "s4")]
+            self.queue_position = 0
+        if path == "/api/v2/queue/jump":
+            self.queue_position = body["index"]
         if path == "/api/v2/playback/shuffle/toggle":
             self.shuffle = not self.shuffle
         if path == "/api/v2/playback/repeat/toggle":
@@ -229,7 +261,91 @@ async def main() -> None:
     mod._event("not json")
     print("ok  cider: live events correct the clock only when it drifts")
 
+    # The album of the playing song, and playing it from a track.
+    plugin.QUEUE_WAIT = 2.0
+    mod.song = None
+    await mod._refresh_song()
+    assert mod.song["catalog_id"] == "1391147457" and mod.song["album_id"] == ""
+    answer = await mod.command("album", {})
+    assert answer["ok"] and mod.song["album_id"] == "1391147440", answer
+    album = answer["album"]
+    assert (album["name"], album["artist"], album["year"]) == ("Soundtrack To A Death", "Mura Masa", "2014")
+    assert album["artwork"] == "https://img/al/300x300bb.jpg" and album["discs"] == 1
+    assert [(t["id"], t["number"], t["playable"]) for t in album["tracks"]] == [
+        ("s1", 1, True), ("1391147457", 2, True), ("s3", 3, False), ("s4", 4, True)]
+    assert album["tracks"][0]["duration"] == 180
+    fake.calls.clear()
+    fake.queue_lag = 2
+    assert await mod.command("play_album", {"album": "1391147440", "track": "s4"}) == {"ok": True}
+    assert [c[1] for c in fake.calls] == ["/api/v2/playback/play-collection", "/api/v2/queue/jump"]
+    assert fake.calls[0][2] == {"type": "albums", "id": "1391147440"}
+    assert fake.calls[1][2] == {"index": 2}, "the album's third playable track, once the queue holds it"
+    fake.calls.clear()
+    assert await mod.command("play_album", {"album": "1391147440", "track": "1391147457"}) == {"ok": True}
+    assert fake.calls == [("POST", "/api/v2/queue/jump", {"index": 1})], "the album is the queue: only a jump"
+    fake.calls.clear()
+    assert await mod.command("play_album", {"album": "1391147440", "track": "1391147457"}) == {"ok": True}
+    assert fake.calls == [], "already playing that track"
+    for bad in ({"album": "1391147440", "track": "s3"}, {"album": "1391147440", "track": "elsewhere"},
+                {"album": "999", "track": "s1"}, {}):
+        assert (await mod.command("play_album", bad))["ok"] is False, bad
+    assert fake.calls == [], "nothing sent for a track the album cannot play"
+    library = dict(mod.song, catalog_id="", album_id="")
+    mod.song = library
+    assert (await mod.command("album", {}))["ok"] is False, "a song only in the library has no catalog album"
+    print("ok  cider: the album with its tracks; played from a track by jumping, or started first")
+
     await mod.teardown()
+
+    # Cider closed: the song goes, and the tile may open it.
+    closed = plugin.CiderModule({"token": TOKEN})
+    def refuse(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+    closed.transport = httpx.MockTransport(refuse)
+    await closed.setup()
+    closed.song = {"id": "x", "name": "Gone"}
+    closed.launch_argv = ["cider-for-the-test"]
+    frame = await closed.poll()
+    assert frame["available"] is False and frame["closed"] is True and frame["can_launch"] is True
+    assert frame["launching"] is False and closed.song is None
+    started: list[list[str]] = []
+    plugin.host.detach = lambda argv: started.append(list(argv))
+    plugin.WAKE_EVERY = 0.05
+    assert await closed.command("launch", {}) == {"ok": True}
+    assert started == [["cider-for-the-test"]] and (await closed.poll())["launching"] is True
+    assert await closed.command("launch", {}) == {"ok": True} and len(started) == 1, "one start while waiting"
+    closed.transport = httpx.MockTransport(fake.handler)
+    closed.client._transport = closed.transport
+    await asyncio.sleep(0.3)
+    assert closed.closed is False and closed.launching_until == 0.0, "found once it answers"
+    frame = await closed.poll()
+    assert frame["available"] is True and frame["song"]["name"] == "Hell"
+    closed.launch_argv = None
+    closed.client._transport = httpx.MockTransport(refuse)
+    await closed.poll()
+    assert (await closed.command("launch", {}))["ok"] is False and len(started) == 1
+    await closed.teardown()
+    remote = plugin.CiderModule({"token": TOKEN, "url": "http://192.168.1.20:10767"})
+    assert remote.launch_argv is None, "Cider on another computer cannot be opened from here"
+    print("ok  cider: closed, opened from the tile, found again; not from another computer")
+
+    # Desktop entries: the package, a Flatpak, a hidden one.
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        apps = Path(tmp) / "applications"
+        apps.mkdir()
+        (apps / "Cider.desktop").write_text("[Desktop Entry]\nName=Cider\nExec=Cider %U\n")
+        assert plugin.launch_command(("cider",), "Cider", [apps]) == ["Cider"]
+        (apps / "Cider.desktop").write_text("[Desktop Entry]\nName=Cider\nExec=Cider %U\nHidden=true\n")
+        assert plugin.launch_command(("cider",), "Cider", [apps]) is None
+        (apps / "sh.cider.genten.desktop").write_text(
+            "[Desktop Entry]\nName=Cider\nExec=/usr/bin/flatpak run --branch=stable --command=cider "
+            "sh.cider.genten @@u %U @@\n[Desktop Action new]\nExec=other\n")
+        assert plugin.launch_command(("sh.cider.genten",), "Cider", [apps]) == [
+            "/usr/bin/flatpak", "run", "--branch=stable", "--command=cider", "sh.cider.genten"]
+        assert plugin.launch_command(("nothing",), "Nothing", [apps]) is None
+        assert plugin.launch_command(("cider",), "Cider", [Path(tmp) / "missing"]) is None
+    print("ok  cider: the launch command from desktop entries")
     print("all passed")
 
 

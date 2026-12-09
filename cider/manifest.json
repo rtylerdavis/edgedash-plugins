@@ -2,7 +2,7 @@
   "app": "edgedash",
   "type": "widget",
   "id": "cider",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "min_app_version": "1.7.3",
   "name": {
     "de": "Cider",
@@ -13,8 +13,8 @@
     "en": "Apple Music through Cider: a player with seeking, Up Next, playlists, recently played and lyrics."
   },
   "description": {
-    "en": "The player on the left: artwork, the song, a bar to seek on, shuffle, back, play, next and repeat, love and dislike, add to library, and Cider's volume. On a wide tile, tabs on the right: Up Next (tap a song to jump to it), your library playlists and Apple Music's Recently played (tap to play), and the lyrics, which follow the song when they are timed (tap a line to jump there). Updates arrive live from Cider.\n\nSetup: in Cider, Settings, Manage external application access, create a token (playback, Up Next, library, sound, Apple Music sign-in and lyrics are what this uses) and enter it in the plugin settings.",
-    "de": "Links der Player: Cover, der Titel, eine Leiste zum Spulen, Zufall, zurück, Wiedergabe, weiter und Wiederholen, Lieben und Abneigen, zur Mediathek hinzufügen, und Ciders Lautstärke. Auf einer breiten Kachel rechts Tabs: Up Next (Titel antippen springt hin), die Playlists der Mediathek und Apple Musics zuletzt gespielt (antippen spielt ab), und die Liedtexte, die bei zeitgenauen Texten mitlaufen (Zeile antippen springt hin). Änderungen kommen live von Cider.\n\nEinrichtung: In Cider unter Einstellungen, Externe Anwendungen verwalten ein Token anlegen (genutzt werden Wiedergabe, Up Next, Mediathek, Ton, Apple-Music-Anmeldung und Liedtexte) und in den Plugin-Einstellungen eintragen."
+    "en": "The player on the left: artwork, the song, a bar to seek on, shuffle, back, play, next and repeat, love and dislike, add to library, and Cider's volume. On a wide tile, tabs on the right: Up Next (tap a song to jump to it), your library playlists and Apple Music's Recently played (tap to play), and the lyrics, which follow the song when they are timed (tap a line to jump there). Tap the artwork for the song's album, and a track to play the album from there. Updates arrive live from Cider; when it is closed, the tile can open it.\n\nSetup: in Cider, Settings, Manage external application access, create a token (playback, Up Next, library, sound, Apple Music sign-in and lyrics are what this uses) and enter it in the plugin settings.",
+    "de": "Links der Player: Cover, der Titel, eine Leiste zum Spulen, Zufall, zurück, Wiedergabe, weiter und Wiederholen, Lieben und Abneigen, zur Mediathek hinzufügen, und Ciders Lautstärke. Auf einer breiten Kachel rechts Tabs: Up Next (Titel antippen springt hin), die Playlists der Mediathek und Apple Musics zuletzt gespielt (antippen spielt ab), und die Liedtexte, die bei zeitgenauen Texten mitlaufen (Zeile antippen springt hin). Ein Tipp aufs Cover zeigt das Album des Titels, ein Tipp auf einen Titel spielt das Album ab dort. Änderungen kommen live von Cider; ist es geschlossen, kann die Kachel es öffnen.\n\nEinrichtung: In Cider unter Einstellungen, Externe Anwendungen verwalten ein Token anlegen (genutzt werden Wiedergabe, Up Next, Mediathek, Ton, Apple-Music-Anmeldung und Liedtexte) und in den Plugin-Einstellungen eintragen."
   },
   "author": "rtylerdavis",
   "license": "MIT",

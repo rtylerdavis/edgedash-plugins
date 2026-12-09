@@ -10,6 +10,11 @@ import EdgeDash
  * (tap a line to jump there). Compact, or a tile too narrow for both: the
  * player alone.
  *
+ * A tap on the artwork opens the song's album over the tabs (over the whole
+ * tile when there are none): its tracks, the one playing marked; a tap plays
+ * the album from that track, the x goes back. With Cider closed, the message
+ * has a button that opens it.
+ *
  * The position runs on the tile's own clock from the position and moment
  * each frame carries; the module corrects it when it drifts.
  */
@@ -44,6 +49,11 @@ Item {
     property string failure: ""
     /** The quick-play pop-out. */
     property bool quickOpen: false
+
+    /** The album view: open, the album once it arrived, or why it did not. */
+    property bool albumOpen: false
+    property var album: null
+    property string albumError: ""
 
     /**
      * What quick play offers: the listener's own station, then each playlist
@@ -85,6 +95,7 @@ Item {
         if (payload.reason === "not_configured") return tr("not_configured")
         if (payload.available !== true) {
             if (payload.reason === "auth") return tr("auth_failed")
+            if (payload.closed === true) return tr("closed")
             return tr("unreachable").replace("{reason}", payload.error || "")
         }
         return ""
@@ -158,6 +169,34 @@ Item {
         xhr.send(JSON.stringify(args || {}))
     }
     Timer { id: clearFailure; interval: 4000; onTriggered: root.failure = "" }
+
+    /** A command whose answer the tile needs: `done(answer)` gets it. */
+    function request(action, args, done) {
+        var xhr = new XMLHttpRequest()
+        xhr.open("POST", bridge.api + "/api/modules/cider/command/" + action)
+        xhr.setRequestHeader("Content-Type", "application/json")
+        xhr.onreadystatechange = function () {
+            if (xhr.readyState !== XMLHttpRequest.DONE) return
+            var answer = {}
+            try { answer = JSON.parse(xhr.responseText) } catch (e) { answer = {} }
+            if (answer.ok !== true && !answer.error) answer.error = answer.detail || ("HTTP " + xhr.status)
+            done(answer)
+        }
+        xhr.send(JSON.stringify(args || {}))
+    }
+
+    function openAlbum() {
+        if (!song) return
+        albumOpen = true
+        quickOpen = false
+        // The same album again shows at once; another waits for its tracks.
+        if (!album || album.name !== song.album) album = null
+        albumError = ""
+        request("album", {}, function (answer) {
+            if (answer.ok === true) album = answer.album
+            else albumError = answer.error
+        })
+    }
 
     function togglePlay() {
         // At once on the tile; the module's next frame confirms it.
@@ -233,16 +272,42 @@ Item {
 
     // -- view ------------------------------------------------------------------
 
-    Text {
-        anchors.fill: parent
+    Column {
+        anchors.centerIn: parent
+        width: parent.width
         visible: root.message !== ""
-        text: root.message
-        color: Ui.muted
-        font.pixelSize: 18
-        font.family: Ui.font
-        wrapMode: Text.WordWrap
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        spacing: 16
+        Text {
+            width: parent.width
+            text: root.message
+            color: Ui.muted
+            font.pixelSize: 18
+            font.family: Ui.font
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+        }
+        // Closed here: open it. The module waits for it and the tile follows.
+        ActionButton {
+            readonly property bool launching: root.payload !== null && root.payload.launching === true
+            anchors.horizontalCenter: parent.horizontalCenter
+            visible: root.payload !== null && root.payload.closed === true && root.payload.can_launch === true
+            enabled: !launching
+            opacity: launching ? 0.6 : 1
+            icon: "player-play"
+            label: launching ? root.tr("launching") : root.tr("launch")
+            filled: true
+            onTapped: root.send("launch")
+        }
+        Text {
+            width: parent.width
+            visible: root.failure !== "" && !root.ready
+            text: root.failure
+            color: Ui.bad
+            font.pixelSize: 14
+            font.family: Ui.font
+            wrapMode: Text.WordWrap
+            horizontalAlignment: Text.AlignHCenter
+        }
     }
 
     RowLayout {
@@ -277,6 +342,8 @@ Item {
                     Layout.preferredHeight: top.side
                     Layout.alignment: top.tall ? Qt.AlignHCenter : Qt.AlignTop
                     source: root.song ? root.song.artwork : ""
+                    // The album this song is on.
+                    TapHandler { enabled: root.song !== null; onTapped: root.openAlbum() }
                 }
                 ColumnLayout {
                     Layout.fillWidth: true
@@ -446,6 +513,7 @@ Item {
 
         // -- the tabs ---------------------------------------------------------------
         ColumnLayout {
+            id: tabsColumn
             visible: root.wide
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -630,13 +698,138 @@ Item {
         }
     }
 
+    // -- the album ---------------------------------------------------------------
+
+    // Over the tabs on a wide tile, so the player stays; over everything otherwise.
+    Rectangle {
+        id: albumView
+        x: root.wide ? tabsColumn.x : 0
+        width: root.wide ? tabsColumn.width : root.width
+        height: root.height
+        visible: root.albumOpen && root.ready
+        z: 8
+        color: Ui.bg
+        // Taps on the empty part stay here instead of reaching the tabs below.
+        MouseArea { anchors.fill: parent }
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 10
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 12
+                Art {
+                    Layout.preferredWidth: 64
+                    Layout.preferredHeight: 64
+                    source: root.album ? root.album.artwork : ""
+                }
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: 2
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.album ? root.album.name : (root.song ? root.song.album : "")
+                        color: Ui.fg
+                        font.pixelSize: 19
+                        font.weight: Font.DemiBold
+                        font.family: Ui.font
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: root.album !== null
+                        text: root.album ? root.album.artist + (root.album.year ? "  ·  " + root.album.year : "") : ""
+                        color: Ui.accent
+                        font.pixelSize: 15
+                        font.family: Ui.font
+                        elide: Text.ElideRight
+                    }
+                }
+                IconButton { icon: "x"; onTapped: root.albumOpen = false }
+            }
+
+            Text {
+                visible: root.album === null
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                text: root.albumError !== "" ? root.albumError : root.tr("album.loading")
+                color: root.albumError !== "" ? Ui.bad : Ui.muted
+                font.pixelSize: 15
+                font.family: Ui.font
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+            }
+
+            // The tracks: tap one to play the album from there.
+            ListView {
+                id: albumTracks
+                visible: root.album !== null
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.album ? root.album.tracks : []
+                delegate: Rectangle {
+                    id: trackRow
+                    required property var modelData
+                    required property int index
+                    readonly property bool current: root.song !== null
+                        && (modelData.id === root.song.catalog_id || modelData.id === root.song.id)
+                    width: albumTracks.width
+                    height: Math.max(Ui.touch, 46)
+                    radius: Math.min(8, Ui.corner)
+                    color: press.pressed ? Ui.pressed : current ? Qt.alpha(Ui.accent, 0.12) : "transparent"
+                    opacity: modelData.playable ? 1 : 0.4
+                    RowLayout {
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 10
+                        spacing: 12
+                        Text {
+                            Layout.preferredWidth: root.album && root.album.discs > 1 ? 40 : 26
+                            text: (root.album && root.album.discs > 1 ? trackRow.modelData.disc + "." : "")
+                                  + trackRow.modelData.number
+                            color: trackRow.current ? Ui.accent : Ui.muted
+                            font.pixelSize: 14
+                            font.family: root.theme ? root.theme["font-mono"] : "monospace"
+                            horizontalAlignment: Text.AlignRight
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: trackRow.modelData.name
+                            color: trackRow.current ? Ui.accent : Ui.fg
+                            font.pixelSize: 16
+                            font.weight: trackRow.current ? Font.DemiBold : Font.Normal
+                            font.family: Ui.font
+                            elide: Text.ElideRight
+                        }
+                        Text {
+                            text: root.clock(trackRow.modelData.duration)
+                            color: Ui.muted
+                            font.pixelSize: 14
+                            font.family: root.theme ? root.theme["font-mono"] : "monospace"
+                        }
+                    }
+                    MouseArea {
+                        id: press
+                        anchors.fill: parent
+                        enabled: trackRow.modelData.playable && !trackRow.current
+                        onClicked: root.send("play_album", { album: root.album.id, track: trackRow.modelData.id })
+                    }
+                }
+            }
+        }
+    }
+
     // -- quick play ------------------------------------------------------------
 
     // In the corner: launching something is not about the song now playing.
     IconButton {
         anchors.top: parent.top
         anchors.right: parent.right
-        visible: root.ready
+        visible: root.ready && !root.albumOpen
         z: 5
         icon: "bolt"
         tint: Ui.accent
